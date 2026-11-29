@@ -1,0 +1,81 @@
+#!/bin/sh
+# Stops a push that would fail the deploy build. Before anything reaches a branch that deploys (main or
+# production), this runs the repository's own `check:push` script on the commit being pushed: the type check and
+# pre-build tests the host runs first. A failure here costs a minute; on the host it costs a failed deploy, build
+# minutes and an email.
+#
+# It checks the pushed commit itself, never just this folder. When that commit is not the clean checkout here (a
+# release pushed as a SHA, or a folder with uncommitted work, as in a shared checkout), it is unpacked into a
+# temporary folder with `git archive` and checked there: pnpm installs that copy's packages from its store,
+# npm and others borrow this folder's node_modules.
+# Standard: ~/.claude/standards/pre-push-check.md. Installed by scripts/install-git-hooks.mjs (npm's `prepare`).
+# For a push that truly cannot wait for a fix: git push --no-verify, and say so in the commit.
+shas=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/production) ;;
+    *) continue ;;
+  esac
+  case "$local_sha" in 0000000000000000000000000000000000000000) continue ;; esac
+  case " $shas " in *" $local_sha "*) ;; *) shas="$shas $local_sha" ;; esac
+done
+[ -n "$shas" ] || exit 0
+
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+# A repo with no packages to install (a plain static site whose check needs only node) has no node_modules.
+if [ ! -d node_modules ] && grep -q '"\(dev\)\{0,1\}[dD]ependencies"' package.json 2>/dev/null; then
+  echo "pre-push: no node_modules here, so the check cannot run. Install packages, then push again." >&2
+  exit 1
+fi
+if [ -f pnpm-lock.yaml ]; then runner="pnpm run"; else runner="npm run"; fi
+head=$(git rev-parse HEAD 2>/dev/null)
+# Clean means nothing tracked is changed and no source file sits outside every commit.
+dirty=$( { git status --porcelain --untracked-files=no; git ls-files --others --exclude-standard -- '*.ts' '*.tsx' '*.mts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json'; } 2>/dev/null | head -1)
+
+tmp=""
+cleanup() { [ -n "$tmp" ] && rm -rf "$tmp"; }
+trap cleanup EXIT INT TERM
+
+for sha in $shas; do
+  short=$(git rev-parse --short "$sha")
+  git show "$sha:package.json" 2>/dev/null | grep -q '"check:push"' || continue
+  if [ "$sha" = "$head" ] && [ -z "$dirty" ]; then
+    echo "pre-push: checking $short here ($runner check:push)" >&2
+    if ! $runner check:push >&2; then
+      echo "" >&2
+      echo "pre-push: stopped. $short would fail the deploy build; fix the errors above and push again." >&2
+      exit 1
+    fi
+    continue
+  fi
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/pre-push.XXXXXX") || exit 1
+  echo "pre-push: checking $short as committed, in a clean copy ($runner check:push)" >&2
+  if ! git archive "$sha" | tar -x -C "$tmp"; then
+    echo "pre-push: could not unpack $short to check it." >&2
+    exit 1
+  fi
+  if [ -f "$tmp/pnpm-lock.yaml" ]; then
+    # pnpm refuses a borrowed node_modules, so the copy gets its own, linked from pnpm's store: fast, and exactly
+    # what the pushed lockfile says. The checkout's own node_modules is never touched.
+    if ! (cd "$tmp" && CI=1 pnpm install --frozen-lockfile --prefer-offline) >"$tmp.install.log" 2>&1; then
+      cat "$tmp.install.log" >&2; rm -f "$tmp.install.log"
+      echo "pre-push: could not install $short's packages to check it." >&2
+      exit 1
+    fi
+    rm -f "$tmp.install.log"
+  else
+    # Every node_modules of the checkout, a workspace's apps and packages included, is lent to the copy.
+    (cd "$root" && find . -maxdepth 3 -type d -name node_modules -prune -print) | while read -r nm; do
+      nm=${nm#./}
+      if [ -d "$tmp/$(dirname "$nm")" ] && [ ! -e "$tmp/$nm" ]; then ln -s "$root/$nm" "$tmp/$nm"; fi
+    done
+  fi
+  if ! (cd "$tmp" && $runner check:push) >&2; then
+    echo "" >&2
+    echo "pre-push: stopped. $short would fail the deploy build; fix the errors above and push again." >&2
+    exit 1
+  fi
+  rm -rf "$tmp"; tmp=""
+done
+exit 0

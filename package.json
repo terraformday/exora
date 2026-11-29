@@ -1,0 +1,9 @@
+{
+  "name": "exora",
+  "private": true,
+  "description": "exoramagazine.com: plain HTML served by Cloudflare Workers, no build. This file only runs the check before a push.",
+  "scripts": {
+    "check:push": "node scripts/check-site.mjs",
+    "prepare": "node scripts/install-git-hooks.mjs"
+  }
+}

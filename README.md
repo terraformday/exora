@@ -12,9 +12,10 @@ together: coliving, cohousing, eco-villages, shared homes and communities.
 
 No build step: the repository root is the site.
 
-Hosted on Cloudflare Workers. Workers Builds runs `npx wrangler deploy` on every push to
-`main`, so a push is a live deploy — there is no staging. `.assetsignore` keeps the
-repository's own files off the site. Config is in `wrangler.jsonc`.
+Served by Render (static site `exora`), which deploys on every push to `main`, so a push is
+a live deploy — there is no staging. Render's build command deletes everything `.assetsignore`
+lists, which keeps the repository's own files off the site. `wrangler.jsonc` is for a planned
+move to Cloudflare Workers that is not live yet. `npm run check:push` checks every link before a push.
 
 Run it locally with any static server, for example:
 

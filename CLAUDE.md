@@ -12,8 +12,13 @@ Anton's.
 
 ## Deploying is live
 
-Hosted on **Cloudflare Workers**. Workers Builds runs `npx wrangler deploy` on every push to
-`main`, so **a push to `main` is a live deploy, within a minute or two. There is no staging.**
+Served by **Render** (static site `exora`; the domain's DNS points there). Render deploys on every
+push to `main`, so **a push to `main` is a live deploy, within a minute or two. There is no staging.**
+Render's build command deletes every file `.assetsignore` lists before publishing, so the repo's own
+files (this one included) never reach the site; add any new non-site file to `.assetsignore`. If a removed file is still served, run Manual Deploy ›
+Clear build cache & deploy on Render: its build cache can carry old files into the published site.
+`wrangler.jsonc` is for the Cloudflare Workers move, which is not live yet (the DNS was never switched).
+`npm run check:push` runs before every push to `main` and stops a broken link, picture or sitemap page.
 Work on a branch and show the change before merging, unless told otherwise for that change.
 
 Preview locally with the `exora` dev server (`.claude/launch.json`, port 8787) — it's a plain

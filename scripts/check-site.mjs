@@ -3,9 +3,11 @@
  * a live deploy. The site is plain HTML with no build, so there is nothing to type-check; instead it makes sure the
  * deploy cannot break the site: wrangler.jsonc reads, every local link, picture, script and stylesheet in every page
  * points at a file that is really here (and not one .assetsignore keeps off the site), every page in sitemap.xml
- * exists, and no file is over Cloudflare's 25 MiB limit for one asset. No packages needed.
+ * exists, no file is over Cloudflare's 25 MiB limit for one asset, and every script is allowed by the
+ * Content-Security-Policy recorded in security-headers.json. No packages needed.
  * Standard: ~/.claude/standards/pre-push-check.md.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
@@ -62,6 +64,25 @@ if (existsSync(join(site, "sitemap.xml"))) {
     const path = new URL(loc).pathname.slice(1);
     if (!answers(path)) problems.push(`sitemap.xml lists ${loc}, which is not on the site`);
   }
+}
+
+/* Every inline script must be allowed by the Content-Security-Policy set on Render (security-headers.json), or the
+   browser blocks it on the live site. Script tags with a src are checked by origin; JSON-LD is never run. */
+const policy = JSON.parse(readFileSync(join(root, "security-headers.json"), "utf8"))["/*"]["Content-Security-Policy"];
+const allowed = new Set((/script-src([^;]*)/.exec(policy)?.[1] ?? "").trim().split(/\s+/));
+for (const page of live.filter(f => f.endsWith(".html"))) {
+  const html = readFileSync(join(site, page), "utf8");
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    if (src) {
+      if (/^https?:\/\//i.test(src) && !allowed.has(new URL(src).origin)) problems.push(`${page} loads a script from ${new URL(src).origin}, which security-headers.json's script-src doesn't allow`);
+      continue;
+    }
+    if (/type\s*=\s*["']?application\/ld\+json/i.test(attrs)) continue;
+    const hash = `'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`;
+    if (!allowed.has(hash)) problems.push(`${page} has an inline script the Content-Security-Policy doesn't allow: add ${hash} to security-headers.json and to the header on Render`);
+  }
+  if (/<[a-z][^<>]*?\son[a-z]+\s*=/i.test(html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ""))) problems.push(`${page} has an inline onclick-style handler, which the Content-Security-Policy blocks`);
 }
 
 if (problems.length) {

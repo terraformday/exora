@@ -1,0 +1,8 @@
+{
+  "_about": "The security headers set on Render for the exora static site (Settings > Headers), path /*. Render's dashboard holds them; this file records them so scripts/check-site.mjs can make sure every inline script in the pages is still allowed by the Content-Security-Policy. Changing an inline script means updating its sha256 here and on Render in the same change.",
+  "/*": {
+    "Strict-Transport-Security": "max-age=31536000",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "script-src 'self' https://www.dextr.studio https://static.cloudflareinsights.com 'sha256-kCGa7Gvjoce81JVEgSbmkQcCCDDDTVClFYttxChFEqo=' 'sha256-7y4johHWpRh8XRlDyvzKpgijj+sTfd1cQ2LuQ1mcJvg='; base-uri 'self'; object-src 'none'; frame-ancestors 'self' https://www.dextr.studio https://dextr.studio"
+  }
+}

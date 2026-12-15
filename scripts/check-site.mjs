@@ -85,6 +85,14 @@ for (const page of live.filter(f => f.endsWith(".html"))) {
   if (/<[a-z][^<>]*?\son[a-z]+\s*=/i.test(html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ""))) problems.push(`${page} has an inline onclick-style handler, which the Content-Security-Policy blocks`);
 }
 
+/* Dextr's accessibility options (Anton, 15 Dec 2026, ~/.claude/standards/accessibility-options.md): every page loads
+   the shared script, and every page has the Accessibility switch that shows its button. */
+for (const page of live.filter(f => f.endsWith(".html"))) {
+  const html = readFileSync(join(site, page), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  if (!html.includes('src="https://www.dextr.studio/dextr-access.js"')) problems.push(`${page} doesn't load https://www.dextr.studio/dextr-access.js`);
+  if (!/<button\b[^>]*\bdata-dextr-access-switch\b/.test(html)) problems.push(`${page} has no Accessibility switch (a button with data-dextr-access-switch)`);
+}
+
 if (problems.length) {
   console.error(`check-site: ${problems.length} problem${problems.length > 1 ? "s" : ""}:\n  ${problems.join("\n  ")}`);
   process.exit(1);

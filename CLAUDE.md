@@ -12,8 +12,12 @@ Anton's.
 
 ## Deploying is live
 
-Served by **Render** (static site `exora`; the domain's DNS points there). Render deploys on every
-push to `main`, so **a push to `main` is a live deploy, within a minute or two. There is no staging.**
+Served by **Render** (static site `exora`; the domain's DNS points there). Since 16 Dec 2026 Render's
+auto-deploy is off and Dextr's batch deploys it: a push to `main` reaches Dextr, which calls Render's deploy hook
+once `main` has been quiet for 10 minutes (30 at most), so **a push to `main` is a live deploy, 10 to 40 minutes
+later. There is no staging.** `[deploy now]` in a commit message goes at once. A push that only touches notes
+(`*.md`), `scripts/` or `.claude/` starts no build (`IGNORED_EXORA` in Dextr's `lib/deploy-batch.ts`). Never turn
+Render's auto-deploy back on.
 Render's build command deletes every file `.assetsignore` lists before publishing, so the repo's own
 files (this one included) never reach the site; add any new non-site file to `.assetsignore`. If a removed file is still served, run Manual Deploy ›
 Clear build cache & deploy on Render: its build cache can carry old files into the published site.

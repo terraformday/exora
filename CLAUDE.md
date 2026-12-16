@@ -115,6 +115,7 @@ Wordmark: "Exo" navy, "ra" coral italic, with a butter-yellow sun dot just above
 - `index.html` — landing page (the long one; partner section near the bottom)
 - `about.html` — the story
 - `policies.html` — privacy, pre-orders, refunds
+- `404.html` — what Render shows for any path that doesn't exist, at any depth, so its links and files start from the site root (`/`, `/favicon.svg`)
 - `gift/` — one page per downloadable gift card, so downloads show in analytics
 - `social/` — Instagram tiles
 - `wrangler.jsonc`, `.assetsignore` — Cloudflare config

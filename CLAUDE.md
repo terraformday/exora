@@ -12,16 +12,25 @@ Anton's.
 
 ## Deploying is live
 
-Served by **Render** (static site `exora`; the domain's DNS points there). Since 16 Dec 2026 Render's
-auto-deploy is off and Dextr's batch deploys it: a push to `main` reaches Dextr, which calls Render's deploy hook
-once `main` has been quiet for 10 minutes (30 at most), so **a push to `main` is a live deploy, 10 to 40 minutes
-later. There is no staging.** `[deploy now]` in a commit message goes at once. A push that only touches notes
-(`*.md`), `scripts/` or `.claude/` starts no build (`IGNORED_EXORA` in Dextr's `lib/deploy-batch.ts`). Never turn
-Render's auto-deploy back on.
-Render's build command deletes every file `.assetsignore` lists before publishing, so the repo's own
-files (this one included) never reach the site; add any new non-site file to `.assetsignore`. If a removed file is still served, run Manual Deploy ›
-Clear build cache & deploy on Render: its build cache can carry old files into the published site.
-`wrangler.jsonc` is for the Cloudflare Workers move, which is not live yet (the DNS was never switched).
+Served by **Cloudflare**: the Worker `exora` in Anton's Cloudflare account answers on exoramagazine.com and
+www.exoramagazine.com (checked 21 Dec 2026). Render is retired and no longer serves or deploys anything for Exora.
+
+**Shipping is a push to `main`.** The Worker is connected to this repository through Cloudflare Workers Builds:
+every push to `main` is built and published with `npx wrangler deploy`, usually live within a few minutes, so
+**a push to `main` is a live deploy. There is no staging.** A push to any other branch only uploads a preview
+version (`npx wrangler versions upload`) and changes nothing on the live site. Nobody needs a Cloudflare login,
+`wrangler` or a deploy hook to ship: write access to terraformday/exora is enough.
+
+To ship a change:
+1. Commit it on a branch and show it to whoever asked, unless told otherwise for that change.
+2. `npm run check:push` (it also runs in the pre-push hook) and fix whatever it stops.
+3. Merge into `main` and push (`git push origin main`). Never force-push.
+4. Check the live site: wait a few minutes, then `curl -s https://exoramagazine.com/<page> | grep "<new words>"`.
+   If the old words are still there after about 10 minutes, tell Anton: the build's log is in Cloudflare
+   (Workers › exora › Deployments › Builds), which only he can open.
+
+`.assetsignore` keeps the repository's own files (this one included) off the site; add any new non-site file to it.
+`wrangler.jsonc` is the Worker's config (the repo root is the site, `404.html` for missing pages).
 `npm run check:push` runs before every push to `main` and stops a broken link, picture or sitemap page.
 Work on a branch and show the change before merging, unless told otherwise for that change.
 
@@ -115,7 +124,7 @@ Wordmark: "Exo" navy, "ra" coral italic, with a butter-yellow sun dot just above
 - `index.html` — landing page (the long one; partner section near the bottom)
 - `about.html` — the story
 - `policies.html` — privacy, pre-orders, refunds
-- `404.html` — what Render shows for any path that doesn't exist, at any depth, so its links and files start from the site root (`/`, `/favicon.svg`)
+- `404.html` — what the Worker shows for any path that doesn't exist, at any depth, so its links and files start from the site root (`/`, `/favicon.svg`)
 - `gift/` — one page per downloadable gift card, so downloads show in analytics
 - `social/` — Instagram tiles
 - `wrangler.jsonc`, `.assetsignore` — Cloudflare config
@@ -126,7 +135,7 @@ No build step. Edits are hand-written HTML; styles are inline in each page's `<s
 
 - The partner section used to be the "advertise" section. Check for stray "ad"/"advertise"
   wording across **all** pages, including `policies.html`, not just `index.html`.
-- The site moved from Render to Cloudflare on 26 Nov 2026. Stale "hosted on Render" lines have
-  turned up in the README and the privacy policy.
+- The site is on Cloudflare, not Render. Stale "hosted on Render" lines have turned up in the README,
+  the privacy policy and these notes; fix any you find.
 - `.spots` in `index.html` is a small inline-flex badge sized for about six words. Long sentences
   put in it overflow its parent — measure it after changing it, don't just screenshot.
